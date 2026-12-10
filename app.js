@@ -1,4 +1,4 @@
-// Love-msg — login with Supabase Auth (email OTP + password + Google).
+// Love-msg — login with Supabase Auth (email OTP + password + Google + passkey).
 // Setup:
 //   1. Create a Supabase project, enable the Email provider.
 //   2. Email templates (Authentication > Email Templates):
@@ -7,6 +7,8 @@
 //   3. Put the Project URL and anon key in SUPABASE_URL / SUPABASE_ANON_KEY.
 //      Only the anon key goes here. Never put the service_role key in code.
 //   4. Google sign-in needs the Google provider enabled in Supabase first.
+//   5. Passkey sign-in needs Passkeys enabled in Supabase
+//      (Authentication > Passkeys) and the experimental opt-in below.
 // Signup uses signInWithOtp, which sends a 6-digit code (not a link).
 // The password is set after the OTP is verified, so password login works too.
 const SUPABASE_URL = "https://lhiedimpadoacapydhik.supabase.co";
@@ -28,6 +30,8 @@ const setupHint = document.getElementById("loginSetupHint");
 const loginBtn = document.getElementById("loginBtn");
 const signupBtn = document.getElementById("signupBtn");
 const googleBtn = document.getElementById("googleBtn");
+const passkeyBtn = document.getElementById("passkeyBtn");
+const addPasskeyBtn = document.getElementById("addPasskeyBtn");
 const logoutBtn = document.getElementById("logoutBtn");
 const emailInput = document.getElementById("loginEmail");
 const passwordInput = document.getElementById("loginPassword");
@@ -101,7 +105,7 @@ function clearSignupError() {
 }
 function setBusy(on) {
   busy = on;
-  [loginBtn, signupBtn, googleBtn, sendOtpBtn, verifyOtpBtn, resendOtpBtn, sendResetBtn, setPasswordBtn].forEach(function (b) {
+  [loginBtn, signupBtn, googleBtn, passkeyBtn, sendOtpBtn, verifyOtpBtn, resendOtpBtn, sendResetBtn, setPasswordBtn].forEach(function (b) {
     if (b) b.disabled = on;
   });
 }
@@ -111,6 +115,9 @@ function showSignedIn(user) {
   if (loginStage) loginStage.hidden = true;
   if (welcomeStage) welcomeStage.hidden = false;
   if (successEmail) successEmail.textContent = user && user.email ? user.email : "";
+  // Offer passkey registration on this device (fingerprint / Face ID).
+  // Hidden where the browser has no WebAuthn support.
+  if (addPasskeyBtn) addPasskeyBtn.hidden = !window.PublicKeyCredential;
   if (window.startCosmic) window.startCosmic();
 }
 function showLogin() {
@@ -121,6 +128,7 @@ function showLogin() {
   if (signupView) signupView.hidden = true;
   if (forgotView) forgotView.hidden = true;
   if (resetView) resetView.hidden = true;
+  if (addPasskeyBtn) addPasskeyBtn.hidden = true;
 }
 function showForgot() {
   // Forgot password stays inside the phone, not a separate page.
@@ -212,13 +220,21 @@ async function init() {
     const mod = await import(
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
     );
-    supabaseClient = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Passkeys are experimental in supabase-js — opt in or the
+    // signInWithPasskey / registerPasskey methods throw.
+    supabaseClient = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { experimental: { passkey: true } },
+    });
   } catch (e) {
     showError(
       "Supabase failed to load — check your connection and refresh the page."
     );
     showLogin();
     return;
+  }
+  // Hide the passkey button where passkeys cannot work.
+  if (passkeyBtn && (!window.PublicKeyCredential || typeof supabaseClient.auth.signInWithPasskey !== "function")) {
+    passkeyBtn.hidden = true;
   }
   try {
     const { data } = await supabaseClient.auth.getSession();
@@ -530,6 +546,37 @@ if (googleBtn) {
   });
 }
 
+if (passkeyBtn) {
+  passkeyBtn.addEventListener("click", async function () {
+    if (busy) return;
+    clearError();
+    if (!isConfigured || !supabaseClient) {
+      showError(notConfiguredMsg());
+      return;
+    }
+    if (typeof supabaseClient.auth.signInWithPasskey !== "function") {
+      showError("Passkey sign-in is not available — please update the app and try again.");
+      return;
+    }
+    setBusy(true);
+    try {
+      // Discoverable credential: no email needed, the device picks the account.
+      const { error } = await supabaseClient.auth.signInWithPasskey();
+      if (error) {
+        // The user closing the device prompt is not an error worth showing.
+        if (!/abort|cancel/i.test(error.message || "")) {
+          showError("Passkey sign-in did not complete — please try again.");
+        }
+      }
+      // On success onAuthStateChange fires and opens the universe.
+    } catch (e) {
+      showError("Passkey sign-in did not complete — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  });
+}
+
 if (logoutBtn) {
   logoutBtn.addEventListener("click", async function () {
     if (supabaseClient) {
@@ -538,6 +585,33 @@ if (logoutBtn) {
       } catch (e) {}
     }
     showLogin();
+  });
+}
+
+// Register a passkey on this device for the signed-in account, so the
+// next sign-in can use fingerprint / Face ID instead of a password.
+// Needs a confirmed, non-anonymous user — Google sign-in accounts
+// cannot register a passkey, and the error is shown on the button.
+if (addPasskeyBtn) {
+  addPasskeyBtn.addEventListener("click", async function () {
+    if (!supabaseClient || addPasskeyBtn.disabled) return;
+    addPasskeyBtn.disabled = true;
+    var originalText = addPasskeyBtn.textContent;
+    try {
+      const { error } = await supabaseClient.auth.registerPasskey();
+      if (error) {
+        addPasskeyBtn.textContent = "Could not add passkey — try again";
+      } else {
+        addPasskeyBtn.textContent = "Passkey added ✓";
+      }
+    } catch (e) {
+      addPasskeyBtn.textContent = "Could not add passkey — try again";
+    } finally {
+      setTimeout(function () {
+        addPasskeyBtn.textContent = originalText;
+        addPasskeyBtn.disabled = false;
+      }, 3000);
+    }
   });
 }
 

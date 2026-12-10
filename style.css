@@ -96,7 +96,7 @@ body{
 .phone-body input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(233,30,99,.18)}
 .form-error{color:#d92d20;font-weight:600;font-size:13px;min-height:18px;margin:10px 0 2px}
 .form-hint{color:#6b7280;font-size:13px;line-height:1.5;margin:6px 0 10px}
-.btn-dark,.btn-light,.btn-google{
+.btn-dark,.btn-light,.btn-google,.btn-passkey{
   width:100%;font:inherit;font-weight:700;font-size:15px;padding:14px;border-radius:14px;
   cursor:pointer;border:0;transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;
 }
@@ -104,7 +104,8 @@ body{
 .btn-dark:hover{transform:translateY(-1px);box-shadow:0 12px 24px rgba(233,30,99,.35)}
 .btn-light{background:#fff;color:#111827;border:1px solid #d9dee6;margin-top:10px}
 .btn-google{background:#fff;color:#111827;border:1px solid #d9dee6;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:10px}
-.btn-light:hover,.btn-google:hover{background:#f3f4f6}
+.btn-passkey{background:#fff;color:#111827;border:1px solid #d9dee6;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-light:hover,.btn-google:hover,.btn-passkey:hover{background:#f3f4f6}
 button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}
 .divider{display:flex;align-items:center;gap:12px;color:#9ca3af;font-size:12px;font-weight:700;margin:18px 0 4px}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:#e5e7eb}
@@ -265,6 +266,22 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none!important}
   font-size: 20px;
   cursor: pointer;
   color: #fff;
+}
+.cosmic-passkey {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  z-index: 3;
+  padding: 10px 20px;
+  font: inherit;
+  font-size: 13px;
+  color: #c4b5fd;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 .cosmic-logout {
   position: absolute;
